@@ -86,5 +86,88 @@ LAB-10 remains postponed.
 
 ## Status
 
-PREFLIGHT_PASS.
-Integration results pending.
+INTEGRATION_PASS.
+
+## Final integration evidence
+
+**Verdict: INTEGRATION_PASS.**
+
+### GitOps and image identity
+
+- Infrastructure PR #18 merged.
+- Audited commit: 1a1bddcd98d5943adff52779a4532b964765abbc.
+- Integrated revision: abff88546ed0f4d8f75ef20ec46ddbd8d2b5f5d2.
+- Clinical source: 19cc427e2b6646971a6055dc5f160fc6b612e3ba.
+- Publication workflow: 45971341481, SUCCESS.
+- Argo CD Application bootstrapped manually after merge.
+- Automatic synchronization: Succeeded.
+- Argo CD status: Synced/Healthy.
+- Deployment and Service created by Argo CD.
+- Declared and executed image:
+  ghcr.io/maverick0322/saas-clinical@sha256:72f953c939ce732c7b827d1aa1775f947af56f00deaba76f645102c64bf63866.
+- Verified CRI image configuration digest:
+  sha256:41d1fec6db85eecac4f05263e313980ff50fcdccc124b70b38615ece99f8654c.
+
+### Deployment and runtime security
+
+- Deployment available: 1/1.
+- Observed Pod: saas-clinical-6c4f445f7d-5vlqz.
+- Pod Running and Ready.
+- Container restarts: 0.
+- Effective process UID: 1654.
+- Effective Linux capabilities: 0000000000000000.
+- NoNewPrivs: 1.
+- Seccomp: 2.
+- No mounted credentials or ServiceAccount token.
+- No host networking, host PID or hostPort.
+- No direct public exposure.
+
+### Internal connectivity
+
+- Service type: ClusterIP.
+- Observed ClusterIP: 10.43.194.167.
+- Observed ready endpoint: 10.42.0.85.
+- Service port: TCP 8080.
+- DNS: saas-clinical.saas-vital.svc.cluster.local.
+- Independent diagnostic Pod verified DNS resolution.
+- GET /health/live: HTTP 200, Healthy, process-only.
+- GET /health/ready: HTTP 200, Healthy, process-only.
+- Both responses identified service saas-clinical.
+- Temporary BusyBox diagnostic Pod removed successfully.
+- No permanent diagnostic infrastructure introduced.
+
+### Preserved laboratory state
+
+- Platform available 1/1.
+- Platform provisioning Worker stopped at 0/0.
+- Three PostgreSQL Clusters healthy.
+- Three original PVCs preserved and Bound.
+- Existing tenant, service roles and databases preserved.
+- Original Identity DatabaseRole UID preserved.
+- Provisioning operation unchanged.
+- InfrastructureInstance and ServiceDatabases CONFIRMED.
+- ClinicalPreparation and IdentityPreparation PENDING.
+- AttemptCount and LeaseVersion remain 3.
+- Tenant remains PENDIENTE_ADMIN.
+- All three Argo CD Applications Synced/Healthy.
+
+### Resource observations
+
+- Node: 193m CPU, 2656Mi memory (34%).
+- Clinical: 32m CPU, 20Mi memory.
+- Platform: 1m CPU, 35Mi memory.
+
+These are point-in-time observations under minimal workload.
+No resource profile changes were required.
+
+### Acceptance
+
+All nine acceptance criteria passed.
+
+INFRA-CLINICAL-01 validates the technical deployment baseline,
+not clinical functionality or tenant readiness.
+
+No application source changes, database connections, schema
+migrations, additional operators or new persistent storage.
+
+LAB-10 remains postponed.
