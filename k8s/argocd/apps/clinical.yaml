@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: saas-clinical
+  namespace: argocd
+
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/maverick0322/saas-infra.git
+    targetRevision: main
+    path: k8s/apps/clinical
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: saas-vital
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: false
