@@ -31,8 +31,7 @@ spec:
 
       containers:
         - name: business-intelligence
-          # Pin to @sha256:<digest> from the BI-04 GHCR publish on main before syncing to the cluster.
-          image: ghcr.io/maverick0322/saas-business-intelligence:main
+          image: ghcr.io/maverick0322/saas-business-intelligence@sha256:68fabc05542de1ae1e39ede284a193b21fcf569adc87d59e32d9ab4e1da4d78c
           imagePullPolicy: Always
 
           ports:
