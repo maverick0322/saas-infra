@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vital
+  namespace: saas-vital
+spec:
+  template:
+    spec:
+      containers:
+        - name: vital
+          ports:
+            - name: https
+              containerPort: 8443
+          volumeMounts:
+            - name: frontend-tls
+              mountPath: /run/vital-tls
+              readOnly: true
+            - name: caddy-config
+              mountPath: /etc/caddy
+              readOnly: true
+      volumes:
+        - name: frontend-tls
+          secret:
+            secretName: vital-single-node-tls
+            defaultMode: 0440
+        - name: caddy-config
+          configMap:
+            name: vital-single-node-caddy

@@ -1,0 +1,178 @@
+---
+- name: Preparar e incorporar el agente K3s
+  hosts: k3s_agents
+  serial: 1
+  gather_facts: true
+  become: true
+
+  vars_files:
+    - ../vars/k3s.yml
+
+  vars:
+    agent_config_path: /etc/rancher/k3s/saas-agent.yaml
+    agent_token_path: /etc/rancher/k3s/saas-agent.token
+
+  tasks:
+    - name: Preflight del agente
+      tags: [always, preflight]
+      block:
+        - name: Verificar identidad, interfaz y recursos del agente
+          ansible.builtin.assert:
+            that:
+              - inventory_hostname not in groups.get('k3s_servers', [])
+              - ansible_facts['distribution'] == 'Ubuntu'
+              - ansible_facts['distribution_release'] == 'noble'
+              - ansible_facts['service_mgr'] == 'systemd'
+              - ansible_facts['architecture'] == 'x86_64'
+              - (ansible_facts['processor_vcpus'] | int) >= 2
+              - (ansible_facts['memtotal_mb'] | int) >= 2048
+              - (k3s_agent_server_url | default('')) is match('^https://[a-zA-Z0-9.-]+:6443$')
+              - (k3s_node_name | default('')) is match('^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$')
+              - k3s_network_iface | default('') in ansible_facts['interfaces']
+              - ansible_facts[k3s_network_iface]['ipv4']['address'] is defined
+
+        - name: Detectar servicios existentes
+          ansible.builtin.service_facts:
+
+        - name: Rechazar un servidor K3s como destino
+          ansible.builtin.assert:
+            that: "'k3s.service' not in ansible_facts.services"
+
+        - name: Comprobar acceso al supervisor desde el agente
+          ansible.builtin.wait_for:
+            host: "{{ k3s_agent_server_url | urlsplit('hostname') }}"
+            port: 6443
+            timeout: 20
+            connect_timeout: 3
+
+    - name: Detectar binario K3s y token existentes
+      ansible.builtin.stat:
+        path: "{{ item }}"
+        get_checksum: false
+      loop:
+        - /usr/local/bin/k3s
+        - "{{ agent_token_path }}"
+      register: agent_files
+
+    - name: Consultar versión instalada
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, --version]
+      changed_when: false
+      check_mode: false
+      register: agent_version
+      when: agent_files.results[0].stat.exists
+
+    - name: Proteger una instalación de versión diferente
+      ansible.builtin.assert:
+        that: "agent_version.stdout.split()[2] == k3s_version"
+      when: agent_files.results[0].stat.exists
+
+    - name: Revisar agente existente antes de operar sobre él
+      when: "'k3s-agent.service' in ansible_facts.services"
+      block:
+        - name: Detectar configuración gestionada
+          ansible.builtin.stat:
+            path: "{{ agent_config_path }}"
+          register: agent_config
+
+        - name: Exigir una instalación gestionada por este procedimiento
+          ansible.builtin.assert:
+            that:
+              - agent_config.stat.isreg | default(false)
+              - agent_config.stat.uid == 0
+
+        - name: Comparar configuración sin modificar el nodo registrado
+          ansible.builtin.template:
+            src: ../templates/k3s-agent-config.yaml.j2
+            dest: "{{ agent_config_path }}"
+            owner: root
+            group: root
+            mode: '0600'
+          check_mode: true
+          register: agent_config_review
+
+        - name: Exigir revisión ante cambio de identidad o endpoint
+          ansible.builtin.assert:
+            that: not agent_config_review.changed
+            fail_msg: "La configuración difiere del agente registrado. Conciliar el cambio antes de aplicarlo."
+
+    - name: Validar propietario y modo del token existente
+      ansible.builtin.assert:
+        that:
+          - agent_files.results[1].stat.isreg
+          - agent_files.results[1].stat.uid == 0
+          - agent_files.results[1].stat.mode == '0600'
+      when: agent_files.results[1].stat.exists
+
+    - name: Exigir un token de incorporación con huella de CA
+      ansible.builtin.assert:
+        that: "(k3s_agent_token | default('') | trim) is match('^K10[0-9a-fA-F]{64}::[^\\s]+$')"
+      no_log: true
+      when: not agent_files.results[1].stat.exists
+
+    - name: Preparar directorio de configuración
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Guardar token privado de incorporación
+      ansible.builtin.copy:
+        content: "{{ k3s_agent_token | trim }}"
+        dest: "{{ agent_token_path }}"
+        owner: root
+        group: root
+        mode: '0600'
+        force: false
+      no_log: true
+      diff: false
+      when: not agent_files.results[1].stat.exists
+
+    - name: Escribir configuración del agente
+      ansible.builtin.template:
+        src: ../templates/k3s-agent-config.yaml.j2
+        dest: "{{ agent_config_path }}"
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Instalar el servicio del agente con la versión fijada
+      when:
+        - not ansible_check_mode
+        - "'k3s-agent.service' not in ansible_facts.services"
+      block:
+        - name: Reservar un directorio privado para el instalador
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: saas-k3s-agent-
+          register: agent_installer
+
+        - name: Obtener el instalador oficial de K3s
+          ansible.builtin.get_url:
+            url: https://get.k3s.io
+            dest: "{{ agent_installer.path }}/install.sh"
+            mode: '0700'
+
+        - name: Crear la unidad K3s Agent
+          ansible.builtin.command:
+            argv: [/bin/sh, "{{ agent_installer.path }}/install.sh"]
+            creates: /etc/systemd/system/k3s-agent.service
+          environment:
+            INSTALL_K3S_VERSION: "{{ k3s_version }}"
+            INSTALL_K3S_EXEC: "agent --config {{ agent_config_path }}"
+            INSTALL_K3S_SKIP_START: "true"
+      always:
+        - name: Retirar el instalador temporal
+          ansible.builtin.file:
+            path: "{{ agent_installer.path }}"
+            state: absent
+          when: agent_installer.path is defined
+
+    - name: Habilitar y arrancar el agente
+      ansible.builtin.systemd_service:
+        name: k3s-agent
+        enabled: true
+        state: started
+      when: not ansible_check_mode

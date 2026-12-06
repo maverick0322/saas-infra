@@ -1,0 +1,190 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-platform-worker
+  namespace: saas-vital
+spec:
+  replicas: 0
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: saas-platform-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: saas-platform-worker
+        app.kubernetes.io/part-of: saas-vital
+    spec:
+      serviceAccountName: saas-platform-worker
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ghcr.io/maverick0322/saas-platform@sha256:5abca42b221a64eb846eaf58b55d8f3d36ad12de676ab79950e89aa6f535c6e6
+          args: ["--mode=worker"]
+          env:
+            - name: DOTNET_ENVIRONMENT
+              value: "Production"
+            - name: Platform__RuntimeMode
+              value: "Worker"
+            - name: ProvisioningWorker__Enabled
+              value: "false"
+            - name: ProvisioningWorker__RealActivationEnabled
+              value: "false"
+            - name: ProvisioningWorker__Mode
+              value: "CloudNativePg"
+            - name: CloudNativePg__Namespace
+              value: "saas-tenant-databases"
+            - name: CloudNativePg__Instances
+              value: "1"
+            - name: CloudNativePg__StorageClass
+              value: "local-path"
+            - name: CloudNativePg__ServerCaSecretName
+              value: "vital-postgres-server-ca"
+            - name: CloudNativePg__ServiceDatabases__Enabled
+              value: "true"
+            - name: CloudNativePg__ServiceDatabases__TlsTrust__TrustDirectory
+              value: "/etc/saas/postgresql-ca"
+            - name: ClinicalPreparation__Enabled
+              value: "true"
+            - name: ClinicalPreparation__BackupEvidenceDirectory
+              value: "/etc/saas/backup-evidence"
+            - name: ClinicalPreparation__EncryptionKeySecret__Namespace
+              value: "saas-vital"
+            - name: ClinicalPreparation__EncryptionKeySecret__Name
+              value: "clinical-keys"
+            - name: IdentityPreparation__Enabled
+              value: "true"
+            - name: IdentityPreparation__GrpcAddress
+              value: "https://saas-identity.saas-vital.svc:8082"
+            - name: IdentityPreparation__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: CloudNativePg__ServiceDatabases__IdentityDistributionSecret__Namespace
+              value: "saas-vital"
+            - name: CloudNativePg__ServiceDatabases__IdentityDistributionSecret__Name
+              value: "identity-connections"
+            - name: ClinicalPreparation__GrpcAddress
+              value: "https://saas-clinical.saas-vital.svc:8093"
+            - name: ClinicalPreparation__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: CloudNativePg__ServiceDatabases__ClinicalDistributionSecret__Namespace
+              value: "saas-vital"
+            - name: CloudNativePg__ServiceDatabases__ClinicalDistributionSecret__Name
+              value: "clinical-connections"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__agenda__GrpcAddress
+              value: "https://saas-agenda.saas-vital.svc:8094"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__agenda__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__agenda__ServiceKeyFilePath
+              value: "/etc/saas/preparation-keys/to-agenda"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__agenda__DistributionSecret__Namespace
+              value: "saas-vital"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__agenda__DistributionSecret__Name
+              value: "agenda-connections"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__billing__GrpcAddress
+              value: "https://saas-billing.saas-vital.svc:8095"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__billing__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__billing__ServiceKeyFilePath
+              value: "/etc/saas/preparation-keys/to-billing"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__billing__DistributionSecret__Namespace
+              value: "saas-vital"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__billing__DistributionSecret__Name
+              value: "billing-connections"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__documents__GrpcAddress
+              value: "https://saas-documents.saas-vital.svc:8096"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__documents__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__documents__ServiceKeyFilePath
+              value: "/etc/saas/preparation-keys/to-documents"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__documents__DistributionSecret__Namespace
+              value: "saas-vital"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__documents__DistributionSecret__Name
+              value: "documents-connections"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__prescription__GrpcAddress
+              value: "https://saas-prescription.saas-vital.svc:8097"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__prescription__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__prescription__ServiceKeyFilePath
+              value: "/etc/saas/preparation-keys/to-prescription"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__prescription__DistributionSecret__Namespace
+              value: "saas-vital"
+            - name: CloudNativePg__ServiceDatabases__PreparationProviders__prescription__DistributionSecret__Name
+              value: "prescription-connections"
+            - name: ConnectionStrings__PlatformDatabase
+              valueFrom:
+                secretKeyRef:
+                  name: saas-platform-catalog
+                  key: connection-string
+            - name: IdentityPreparation__InternalServiceKey
+              valueFrom:
+                secretKeyRef:
+                  name: saas-platform-preparation-keys
+                  key: to-identity
+            - name: ClinicalPreparation__InternalServiceKey
+              valueFrom:
+                secretKeyRef:
+                  name: saas-platform-preparation-keys
+                  key: to-clinical
+          volumeMounts:
+            - name: postgres-ca
+              mountPath: /etc/saas/postgresql-ca
+              readOnly: true
+            - name: grpc-ca
+              mountPath: /etc/saas/grpc-ca
+              readOnly: true
+            - name: preparation-keys
+              mountPath: /etc/saas/preparation-keys
+              readOnly: true
+            - name: backup-evidence
+              mountPath: /etc/saas/backup-evidence
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: postgres-ca
+          configMap:
+            name: vital-postgresql-ca
+        - name: grpc-ca
+          configMap:
+            name: vital-grpc-ca
+        - name: preparation-keys
+          secret:
+            secretName: saas-platform-preparation-keys
+            defaultMode: 0440
+            items:
+              - key: to-agenda
+                path: to-agenda
+              - key: to-billing
+                path: to-billing
+              - key: to-documents
+                path: to-documents
+              - key: to-prescription
+                path: to-prescription
+        - name: backup-evidence
+          persistentVolumeClaim:
+            claimName: clinical-key-backup-evidence
+            readOnly: true
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: saas-platform-worker
+  namespace: saas-vital
+automountServiceAccountToken: false

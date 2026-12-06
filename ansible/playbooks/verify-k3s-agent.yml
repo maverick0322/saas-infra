@@ -1,0 +1,72 @@
+---
+- name: Leer identidad y dirección esperadas en el agente
+  hosts: k3s_agents
+  gather_facts: true
+  tasks:
+    - name: Verificar los datos de inventario del agente
+      ansible.builtin.assert:
+        that:
+          - k3s_node_name is defined
+          - k3s_network_iface | default('') in ansible_facts['interfaces']
+          - ansible_facts[k3s_network_iface]['ipv4']['address'] is defined
+
+- name: Verificar registro del agente desde el servidor K3s
+  hosts: k3s_servers
+  gather_facts: false
+  become: true
+  vars_files:
+    - ../vars/k3s.yml
+
+  tasks:
+    - name: Exigir un inventario con al menos un agente
+      ansible.builtin.assert:
+        that: groups.get('k3s_agents', []) | length > 0
+
+    - name: Leer versión del servidor
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, --version]
+      register: controller_version
+      changed_when: false
+
+    - name: Comprobar coincidencia con la versión fijada
+      ansible.builtin.assert:
+        that: "controller_version.stdout.split()[2] == k3s_version"
+
+    - name: Esperar estado Ready para los agentes
+      ansible.builtin.command:
+        argv:
+          - /usr/local/bin/k3s
+          - kubectl
+          - wait
+          - "node/{{ hostvars[item].k3s_node_name }}"
+          - --for=condition=Ready
+          - --timeout=15s
+      loop: "{{ groups['k3s_agents'] }}"
+      changed_when: false
+      register: agent_ready
+      until: agent_ready.rc == 0
+      retries: 5
+      delay: 3
+
+    - name: Consultar registro de cada agente
+      ansible.builtin.command:
+        argv: [/usr/local/bin/k3s, kubectl, get, node, "{{ hostvars[item].k3s_node_name }}", -o, json]
+      loop: "{{ groups['k3s_agents'] }}"
+      register: agent_registrations
+      changed_when: false
+
+    - name: Confirmar rol, versión e IP LAN de cada agente
+      ansible.builtin.assert:
+        that:
+          - "'node-role.kubernetes.io/control-plane' not in node.metadata.labels"
+          - "'node-role.kubernetes.io/master' not in node.metadata.labels"
+          - node.status.nodeInfo.kubeletVersion == k3s_version
+          - expected_ip in internal_ips
+      vars:
+        node: "{{ item.stdout | from_json }}"
+        agent: "{{ hostvars[item.item] }}"
+        expected_ip: "{{ agent.ansible_facts[agent.k3s_network_iface]['ipv4']['address'] }}"
+        internal_ips: "{{ node.status.addresses | selectattr('type', 'equalto', 'InternalIP') | map(attribute='address') | list }}"
+      loop: "{{ agent_registrations.results }}"
+      loop_control:
+        label: "{{ item.item }}"

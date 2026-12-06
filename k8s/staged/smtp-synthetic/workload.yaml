@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-smtp
+  namespace: saas-vital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: saas-smtp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: saas-smtp
+        app.kubernetes.io/part-of: saas-vital
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: smtp
+          image: docker.io/axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+          ports:
+            - name: smtp
+              containerPort: 1025
+            - name: mailbox
+              containerPort: 8025
+          env:
+            - name: MP_SMTP_REQUIRE_STARTTLS
+              value: "true"
+            - name: MP_SMTP_TLS_CERT
+              value: /etc/mailpit/tls/tls.crt
+            - name: MP_SMTP_TLS_KEY
+              value: /etc/mailpit/tls/tls.key
+            - name: MP_SMTP_AUTH_FILE
+              value: /etc/mailpit/auth/smtp.htpasswd
+            - name: MP_UI_AUTH_FILE
+              value: /etc/mailpit/auth/mailbox.htpasswd
+            - name: MP_UI_TLS_CERT
+              value: /etc/mailpit/tls/tls.crt
+            - name: MP_UI_TLS_KEY
+              value: /etc/mailpit/tls/tls.key
+            - name: MP_ALLOWED_HOSTS
+              value: localhost,127.0.0.1
+            - name: MP_DISABLE_VERSION_CHECK
+              value: "true"
+            - name: MP_MAX_MESSAGES
+              value: "20"
+            - name: MP_DATABASE
+              value: /data/mailpit.db
+            - name: TMPDIR
+              value: /data
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          readinessProbe:
+            tcpSocket:
+              port: smtp
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/mailpit/tls
+              readOnly: true
+            - name: auth
+              mountPath: /etc/mailpit/auth
+              readOnly: true
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: tls
+          secret:
+            secretName: saas-smtp-tls
+            defaultMode: 0440
+        - name: auth
+          secret:
+            secretName: saas-smtp-auth
+            defaultMode: 0440
+        - name: data
+          emptyDir:
+            sizeLimit: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: saas-smtp
+  namespace: saas-vital
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: saas-smtp
+  ports:
+    - name: smtp
+      port: 587
+      targetPort: smtp
+    - name: mailbox
+      port: 8025
+      targetPort: mailbox
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: saas-smtp
+  namespace: saas-vital
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: saas-smtp
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-identity
+      ports:
+        - protocol: TCP
+          port: 1025
+  egress: []
