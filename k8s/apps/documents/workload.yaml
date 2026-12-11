@@ -102,6 +102,8 @@ spec:
             - name: connections
               mountPath: /etc/saas/connections
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -147,6 +149,9 @@ spec:
           secret:
             secretName: documents-connections
             defaultMode: 0440
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
 ---
 apiVersion: v1
 kind: Service

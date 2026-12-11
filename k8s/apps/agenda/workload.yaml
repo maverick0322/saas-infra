@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: agenda
-          image: ghcr.io/eugene1805/saas-agenda@sha256:974780eac35ff8aad0f9fea053eba15a0a321c5e99aff8559dee2b4b3d6d1901
+          image: ghcr.io/eugene1805/saas-agenda@sha256:730c1224f80a262d9b25e2edebd34014f7baa684ce8736cebc886750c457d79b
           ports:
             - name: http
               containerPort: 8080

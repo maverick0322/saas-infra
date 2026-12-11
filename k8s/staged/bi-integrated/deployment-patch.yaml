@@ -8,7 +8,7 @@ spec:
     spec:
       containers:
         - name: business-intelligence
-          image: ghcr.io/maverick0322/saas-business-intelligence@sha256:f69e56c793cf5fd65d4ab3a908a9b36d69dc14f568bc428b15e7af6bb46edfec
+          image: ghcr.io/maverick0322/saas-business-intelligence@sha256:64b934e4286cc79b840606586bd91e4d8bd798875e4a0ddfd1bb17c1c3372392
           env:
             - name: ASPNETCORE_ENVIRONMENT
               value: "Production"

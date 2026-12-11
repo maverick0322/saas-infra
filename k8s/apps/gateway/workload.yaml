@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: gateway
-          image: ghcr.io/maverick0322/saas-gateway@sha256:fd362d13a9ac008a1daf91ffaffe964a74d3a2ab4910876edf75da1bb9df39b9
+          image: ghcr.io/maverick0322/saas-gateway@sha256:55e2f72e6a32ee228c0db47cba052f6520005d5ddd79c9851f879063b56c8688
           ports:
             - name: http
               containerPort: 8080

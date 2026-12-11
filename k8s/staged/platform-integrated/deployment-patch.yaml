@@ -16,7 +16,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: platform
-          image: ghcr.io/maverick0322/saas-platform@sha256:5abca42b221a64eb846eaf58b55d8f3d36ad12de676ab79950e89aa6f535c6e6
+          image: ghcr.io/maverick0322/saas-platform@sha256:eb05d8bccc00004462058d3045e19b7d21fb354e066b53a865f423ea043cf2bd
           ports:
             - name: http
               containerPort: 8080

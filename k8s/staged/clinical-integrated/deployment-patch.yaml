@@ -16,7 +16,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: clinical
-          image: ghcr.io/maverick0322/saas-clinical@sha256:b45aa0f991618405dc4c7327c43dc3a78dab23e12103a9864b98ebf2c72c3332
+          image: ghcr.io/maverick0322/saas-clinical@sha256:895bcd2c1c4d6eaddff553aa12551423577fa354225c619ec2849c1471e7db83
           ports:
             - name: http
               containerPort: 8080

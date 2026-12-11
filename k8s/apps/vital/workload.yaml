@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: vital
-          image: ghcr.io/eugene1805/vital@sha256:af3f7dcf45dd2db5d7ba329eab14e09a434edb89d77c4779b9691b2d79a38619
+          image: ghcr.io/eugene1805/vital@sha256:55330fc295df7fc2b8d0399da0b70134bde7715fc2624f0f985c42fdbb5af92b
           ports:
             - name: http
               containerPort: 8080
