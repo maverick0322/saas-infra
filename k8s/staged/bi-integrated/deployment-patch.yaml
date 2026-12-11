@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-business-intelligence
+  namespace: saas-vital
+spec:
+  template:
+    spec:
+      containers:
+        - name: business-intelligence
+          image: ghcr.io/maverick0322/saas-business-intelligence@sha256:64b934e4286cc79b840606586bd91e4d8bd798875e4a0ddfd1bb17c1c3372392
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: BiApi__Enabled
+              value: "true"
+            - name: Jwt__PublicKeyPemPath
+              value: "/etc/saas/jwt/public.pem"
+            - name: SSL_CERT_FILE
+              value: "/etc/saas/provider-ca/ca.crt"
+            - name: Providers__Identity__BaseUrl
+              value: "https://saas-identity.saas-vital.svc:8443/"
+            - name: Providers__Platform__BaseUrl
+              value: "https://saas-platform.saas-vital.svc:8443/"
+            - name: Providers__Agenda__BaseUrl
+              value: "https://saas-agenda.saas-vital.svc:8443/"
+            - name: Providers__Documents__BaseUrl
+              value: "https://saas-documents.saas-vital.svc:8443/"
+            - name: Providers__Clinical__BaseUrl
+              value: "https://saas-clinical.saas-vital.svc:8443/"
+            - name: Providers__Billing__BaseUrl
+              value: "https://saas-billing.saas-vital.svc:8443/"
+          volumeMounts:
+            - name: jwt-public
+              mountPath: /etc/saas/jwt
+              readOnly: true
+            - name: provider-ca
+              mountPath: /etc/saas/provider-ca
+              readOnly: true
+      volumes:
+        - name: jwt-public
+          configMap:
+            name: vital-jwt-public
+        - name: provider-ca
+          configMap:
+            name: vital-grpc-ca

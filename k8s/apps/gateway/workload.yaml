@@ -1,0 +1,136 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-gateway
+  namespace: saas-vital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: saas-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: saas-gateway
+        app.kubernetes.io/part-of: saas-vital
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: ghcr.io/maverick0322/saas-gateway@sha256:55e2f72e6a32ee228c0db47cba052f6520005d5ddd79c9851f879063b56c8688
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: Production
+            - name: Jwt__PublicKeyPemPath
+              value: /run/vital-jwt/public.pem
+            - name: Gateway__Upstreams__identity
+              value: "http://saas-identity:8080/"
+            - name: Gateway__Upstreams__platform
+              value: "http://saas-platform:8080/"
+            - name: Gateway__Upstreams__clinical
+              value: "http://saas-clinical:8080/"
+            - name: Gateway__Upstreams__agenda
+              value: "http://saas-agenda:8080/"
+            - name: Gateway__Upstreams__billing
+              value: "http://saas-billing:8080/"
+            - name: Gateway__Upstreams__documents
+              value: "http://saas-documents:8080/"
+            - name: Gateway__Upstreams__prescription
+              value: "http://saas-prescription:8080/"
+            - name: Gateway__Upstreams__bi
+              value: "http://saas-business-intelligence:8080/"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+          volumeMounts:
+            - name: jwt-public
+              mountPath: /run/vital-jwt
+              readOnly: true
+      volumes:
+        - name: jwt-public
+          configMap:
+            name: vital-jwt-public
+            items:
+              - key: public.pem
+                path: public.pem
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: saas-gateway
+  namespace: saas-vital
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: saas-gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: saas-gateway
+  namespace: saas-vital
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: saas-gateway
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: vital
+      ports:
+        - port: 8080
+          protocol: TCP
+  egress:
+    - to:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [saas-identity, saas-platform, saas-clinical, saas-agenda, saas-billing, saas-documents, saas-prescription, saas-business-intelligence]
+      ports:
+        - port: 8080
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP

@@ -86,6 +86,14 @@ Se han validado:
 
 La incorporación del segundo nodo y la comunicación entre Pods ubicados en computadoras diferentes permanecen pendientes de validación.
 
+El [procedimiento del agente K3s](docs/K3S-AGENT.md) incluye preflight, incorporación por Ansible y verificación del registro. El [procedimiento de entrada web](docs/RELEASE-EDGE.md) cubre los manifiestos de Vital y Gateway, sus dependencias y verificaciones.
+
+La [integración de Agenda, Billing y Documents](docs/RELEASE-PROVIDERS.md) describe sus puertos internos, certificados, credenciales por relación y distribución de conexiones.
+
+Las [variantes integradas de Platform, Identity y Clinical](docs/RELEASE-CORE.md) detallan catálogos, TLS, directorio, SMTP y la secuencia previa a la sincronización.
+
+El [ensayo integrado en un nodo](docs/SINGLE-NODE-REHEARSAL.md) reúne los manifiestos, la entrada HTTPS por loopback y las comprobaciones que preceden al arranque del Worker.
+
 Dos nodos con un solo K3s Server no proporcionan alta disponibilidad del plano de control.
 
 ## Estrategia de ambientes

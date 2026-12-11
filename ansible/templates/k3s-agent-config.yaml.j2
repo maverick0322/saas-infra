@@ -1,0 +1,6 @@
+---
+server: {{ k3s_agent_server_url | to_json }}
+token-file: /etc/rancher/k3s/saas-agent.token
+node-name: {{ k3s_node_name | to_json }}
+node-ip: {{ ansible_facts[k3s_network_iface]['ipv4']['address'] | to_json }}
+flannel-iface: {{ k3s_network_iface | to_json }}

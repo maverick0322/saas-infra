@@ -1,0 +1,255 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-agenda
+  namespace: saas-vital
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: saas-agenda
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: saas-agenda
+        app.kubernetes.io/part-of: saas-vital
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agenda
+          image: ghcr.io/eugene1805/saas-agenda@sha256:730c1224f80a262d9b25e2edebd34014f7baa684ce8736cebc886750c457d79b
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: https
+              containerPort: 8443
+            - name: grpc
+              containerPort: 8094
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: Jwt__PublicKeyPemPath
+              value: "/etc/saas/jwt/public.pem"
+            - name: TenantDatabases__SecretsDirectory
+              value: "/etc/saas/connections"
+            - name: TenantDatabases__TrustDirectory
+              value: "/etc/saas/postgresql-ca"
+            - name: TenantDatabases__RequireVerifyFull
+              value: "true"
+            - name: TenantDatabases__EnforceDestinationPolicy
+              value: "true"
+            - name: TenantDatabases__ExpectedNamespace
+              value: "saas-tenant-databases"
+            - name: InternalGrpc__Enabled
+              value: "true"
+            - name: InternalGrpc__BindAddress
+              value: "0.0.0.0"
+            - name: InternalGrpc__Port
+              value: "8094"
+            - name: InternalGrpc__ServerCertificatePath
+              value: "/etc/saas/server-tls/tls.crt"
+            - name: InternalGrpc__ServerPrivateKeyPath
+              value: "/etc/saas/server-tls/tls.key"
+            - name: InternalGrpc__Consumers__Platform__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-platform-worker"
+            - name: Kestrel__Endpoints__MetricsHttps__Url
+              value: "https://0.0.0.0:8443"
+            - name: Kestrel__Endpoints__MetricsHttps__Protocols
+              value: "Http1"
+            - name: Kestrel__Endpoints__MetricsHttps__Certificate__Path
+              value: "/etc/saas/server-tls/tls.crt"
+            - name: Kestrel__Endpoints__MetricsHttps__Certificate__KeyPath
+              value: "/etc/saas/server-tls/tls.key"
+            - name: Platform__Mode
+              value: "Grpc"
+            - name: Platform__GrpcAddress
+              value: "https://saas-platform.saas-vital.svc:8092"
+            - name: Platform__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: Platform__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-platform"
+            - name: AccessControl__Mode
+              value: "Grpc"
+            - name: AccessControl__GrpcAddress
+              value: "https://saas-clinical.saas-vital.svc:8093"
+            - name: AccessControl__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: AccessControl__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-clinical"
+            - name: Directory__Mode
+              value: "Grpc"
+            - name: Directory__GrpcAddress
+              value: "https://saas-identity.saas-vital.svc:8082"
+            - name: Directory__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: Directory__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-identity"
+            - name: InternalGrpc__Consumers__Clinical__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-clinical"
+          volumeMounts:
+            - name: jwt
+              mountPath: /etc/saas/jwt
+              readOnly: true
+            - name: grpc-ca
+              mountPath: /etc/saas/grpc-ca
+              readOnly: true
+            - name: postgresql-ca
+              mountPath: /etc/saas/postgresql-ca
+              readOnly: true
+            - name: server-tls
+              mountPath: /etc/saas/server-tls
+              readOnly: true
+            - name: grpc-keys
+              mountPath: /etc/saas/grpc-keys
+              readOnly: true
+            - name: connections
+              mountPath: /etc/saas/connections
+              readOnly: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+      volumes:
+        - name: jwt
+          configMap:
+            name: vital-jwt-public
+            defaultMode: 0440
+        - name: grpc-ca
+          configMap:
+            name: vital-grpc-ca
+            defaultMode: 0440
+        - name: postgresql-ca
+          configMap:
+            name: vital-postgresql-ca
+            defaultMode: 0440
+        - name: server-tls
+          secret:
+            secretName: saas-agenda-tls
+            defaultMode: 0440
+        - name: grpc-keys
+          secret:
+            secretName: saas-agenda-grpc-keys
+            defaultMode: 0440
+        - name: connections
+          secret:
+            secretName: agenda-connections
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: saas-agenda
+  namespace: saas-vital
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: saas-agenda
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: https
+      port: 8443
+      targetPort: https
+    - name: grpc
+      port: 8094
+      targetPort: grpc
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: saas-agenda
+  namespace: saas-vital
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: saas-agenda
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-business-intelligence
+      ports:
+        - protocol: TCP
+          port: 8443
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [saas-platform-worker, saas-clinical]
+      ports:
+        - protocol: TCP
+          port: 8094
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-platform
+      ports:
+        - protocol: TCP
+          port: 8092
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-clinical
+      ports:
+        - protocol: TCP
+          port: 8093
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-identity
+      ports:
+        - protocol: TCP
+          port: 8082
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: saas-tenant-databases
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

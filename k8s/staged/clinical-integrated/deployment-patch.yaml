@@ -1,0 +1,139 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-clinical
+  namespace: saas-vital
+spec:
+  template:
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: clinical
+          image: ghcr.io/maverick0322/saas-clinical@sha256:895bcd2c1c4d6eaddff553aa12551423577fa354225c619ec2849c1471e7db83
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: https
+              containerPort: 8443
+            - name: grpc
+              containerPort: 8093
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: InternalGrpc__ServerCertificatePath
+              value: "/etc/saas/server-tls/tls.crt"
+            - name: InternalGrpc__ServerPrivateKeyPath
+              value: "/etc/saas/server-tls/tls.key"
+            - name: Kestrel__Endpoints__MetricsHttps__Url
+              value: "https://0.0.0.0:8443"
+            - name: Kestrel__Endpoints__MetricsHttps__Protocols
+              value: "Http1"
+            - name: Kestrel__Endpoints__MetricsHttps__Certificate__Path
+              value: "/etc/saas/server-tls/tls.crt"
+            - name: Kestrel__Endpoints__MetricsHttps__Certificate__KeyPath
+              value: "/etc/saas/server-tls/tls.key"
+            - name: Jwt__PublicKeyPemPath
+              value: "/etc/saas/jwt/public.pem"
+            - name: InternalGrpc__Enabled
+              value: "true"
+            - name: InternalGrpc__Port
+              value: "8093"
+            - name: TenantDatabases__SecretsDirectory
+              value: "/etc/saas/connections"
+            - name: TenantDatabases__TrustDirectory
+              value: "/etc/saas/postgresql-ca"
+            - name: Jwt__AuthenticationEnabled
+              value: "true"
+            - name: TenantEncryption__KeysDirectory
+              value: "/etc/saas/clinical-keys"
+            - name: InternalGrpc__Consumers__Platform__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-platform-worker"
+            - name: InternalGrpc__Consumers__Agenda__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-agenda"
+            - name: InternalGrpc__Consumers__Billing__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-billing"
+            - name: InternalGrpc__Consumers__Documents__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-documents"
+            - name: InternalGrpc__Consumers__Prescription__ServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/from-prescription"
+            - name: Platform__GrpcAddress
+              value: "https://saas-platform.saas-vital.svc:8092"
+            - name: Platform__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: Platform__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-platform"
+            - name: Identity__GrpcAddress
+              value: "https://saas-identity.saas-vital.svc:8082"
+            - name: Identity__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: Identity__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-identity"
+            - name: Agenda__GrpcAddress
+              value: "https://saas-agenda.saas-vital.svc:8094"
+            - name: Agenda__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: Agenda__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-agenda"
+          volumeMounts:
+            - name: server-tls
+              mountPath: /etc/saas/server-tls
+              readOnly: true
+            - name: postgresql-ca
+              mountPath: /etc/saas/postgresql-ca
+              readOnly: true
+            - name: jwt
+              mountPath: /etc/saas/jwt
+              readOnly: true
+            - name: connections
+              mountPath: /etc/saas/connections
+              readOnly: true
+            - name: grpc-ca
+              mountPath: /etc/saas/grpc-ca
+              readOnly: true
+            - name: grpc-keys
+              mountPath: /etc/saas/grpc-keys
+              readOnly: true
+            - name: clinical-keys
+              mountPath: /etc/saas/clinical-keys
+              readOnly: true
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+      volumes:
+        - name: server-tls
+          secret:
+            secretName: saas-clinical-tls
+            defaultMode: 0440
+        - name: postgresql-ca
+          configMap:
+            name: vital-postgresql-ca
+            defaultMode: 0440
+        - name: jwt
+          configMap:
+            name: vital-jwt-public
+            defaultMode: 0440
+        - name: connections
+          secret:
+            secretName: clinical-connections
+            defaultMode: 0440
+        - name: grpc-ca
+          configMap:
+            name: vital-grpc-ca
+            defaultMode: 0440
+        - name: grpc-keys
+          secret:
+            secretName: saas-clinical-grpc-keys
+            defaultMode: 0440
+        - name: clinical-keys
+          secret:
+            secretName: clinical-keys
+            defaultMode: 0440

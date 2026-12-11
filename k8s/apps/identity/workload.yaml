@@ -1,0 +1,341 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: saas-identity
+  namespace: saas-vital
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: saas-identity
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: saas-identity
+        app.kubernetes.io/part-of: saas-vital
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: identity
+          image: ghcr.io/eugene1805/saas-identity@sha256:916a1cb31a2a630ef2ddf839ec8c5421a1fe42fa7970cf0dc020655a8dae6338
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: https
+              containerPort: 8443
+            - name: grpc
+              containerPort: 8082
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Production"
+            - name: InternalGrpc__ServerCertificatePath
+              value: "/etc/saas/server-tls/tls.crt"
+            - name: InternalGrpc__ServerPrivateKeyPath
+              value: "/etc/saas/server-tls/tls.key"
+            - name: Kestrel__Endpoints__MetricsHttps__Url
+              value: "https://0.0.0.0:8443"
+            - name: Kestrel__Endpoints__MetricsHttps__Protocols
+              value: "Http1"
+            - name: Kestrel__Endpoints__MetricsHttps__Certificate__Path
+              value: "/etc/saas/server-tls/tls.crt"
+            - name: Kestrel__Endpoints__MetricsHttps__Certificate__KeyPath
+              value: "/etc/saas/server-tls/tls.key"
+            - name: TenantDatabases__SecretsDirectory
+              value: "/etc/saas/connections"
+            - name: TenantDatabases__TrustDirectory
+              value: "/etc/saas/postgresql-ca"
+            - name: InternalGrpc__RequireTls
+              value: "true"
+            - name: Ports__Grpc
+              value: "8082"
+            - name: InternalGrpc__ProvisioningApiKeyFilePath
+              value: "/etc/saas/grpc-keys/from-platform-worker"
+            - name: GlobalDatabase__ConnectionStringFilePath
+              value: "/etc/saas/global-db/connection-string"
+            - name: GlobalDatabase__RequireVerifyFull
+              value: "true"
+            - name: GlobalDatabase__TrustDirectory
+              value: "/etc/saas/postgresql-ca"
+            - name: TenantDatabases__RequireVerifyFull
+              value: "true"
+            - name: TenantDatabases__EnforceDestinationPolicy
+              value: "true"
+            - name: TenantDatabases__ExpectedNamespace
+              value: "saas-tenant-databases"
+            - name: Jwt__PrivateKeyPemPath
+              value: "/etc/saas/jwt-signing/private.pem"
+            - name: Jwt__RefreshTokenHmacKey
+              valueFrom:
+                secretKeyRef:
+                  name: saas-identity-jwt
+                  key: refresh-hmac
+            - name: SuperAdminBootstrap__Enabled
+              valueFrom:
+                configMapKeyRef:
+                  name: saas-identity-bootstrap
+                  key: enabled
+                  optional: true
+            - name: SuperAdminBootstrap__Email
+              valueFrom:
+                configMapKeyRef:
+                  name: saas-identity-bootstrap
+                  key: email
+                  optional: true
+            - name: SuperAdminBootstrap__PasswordFilePath
+              value: "/etc/saas/bootstrap/password"
+            - name: SuperAdminBootstrap__MustChangePassword
+              value: "true"
+            - name: Email__Mode
+              value: "Smtp"
+            - name: Email__EnableSsl
+              value: "true"
+            - name: Email__SmtpPort
+              value: "587"
+            - name: Email__SmtpHost
+              valueFrom:
+                configMapKeyRef:
+                  name: saas-identity-smtp
+                  key: host
+            - name: Email__FromAddress
+              valueFrom:
+                configMapKeyRef:
+                  name: saas-identity-smtp
+                  key: from-address
+            - name: Email__Username
+              valueFrom:
+                secretKeyRef:
+                  name: saas-identity-smtp-auth
+                  key: username
+            - name: Email__PasswordFilePath
+              value: "/etc/saas/smtp-auth/password"
+            - name: SSL_CERT_FILE
+              value: "/etc/saas/smtp-ca/ca.crt"
+            - name: InternalGrpc__DirectoryConsumerKeyFilePaths__clinical
+              value: "/etc/saas/grpc-keys/from-clinical"
+            - name: InternalGrpc__DirectoryConsumerKeyFilePaths__agenda
+              value: "/etc/saas/grpc-keys/from-agenda"
+            - name: InternalGrpc__DirectoryConsumerKeyFilePaths__billing
+              value: "/etc/saas/grpc-keys/from-billing"
+            - name: InternalGrpc__DirectoryConsumerKeyFilePaths__prescription
+              value: "/etc/saas/grpc-keys/from-prescription"
+            - name: Platform__Mode
+              value: "Grpc"
+            - name: Platform__GrpcAddress
+              value: "https://saas-platform.saas-vital.svc:8092"
+            - name: Platform__ServerCaCertificatePath
+              value: "/etc/saas/grpc-ca/ca.crt"
+            - name: Platform__InternalServiceKeyFilePath
+              value: "/etc/saas/grpc-keys/to-platform"
+          volumeMounts:
+            - name: server-tls
+              mountPath: /etc/saas/server-tls
+              readOnly: true
+            - name: postgresql-ca
+              mountPath: /etc/saas/postgresql-ca
+              readOnly: true
+            - name: connections
+              mountPath: /etc/saas/connections
+              readOnly: true
+            - name: grpc-ca
+              mountPath: /etc/saas/grpc-ca
+              readOnly: true
+            - name: grpc-keys
+              mountPath: /etc/saas/grpc-keys
+              readOnly: true
+            - name: global-db
+              mountPath: /etc/saas/global-db
+              readOnly: true
+            - name: jwt-signing
+              mountPath: /etc/saas/jwt-signing
+              readOnly: true
+            - name: bootstrap
+              mountPath: /etc/saas/bootstrap
+              readOnly: true
+            - name: smtp-auth
+              mountPath: /etc/saas/smtp-auth
+              readOnly: true
+            - name: smtp-ca
+              mountPath: /etc/saas/smtp-ca
+              readOnly: true
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+      volumes:
+        - name: server-tls
+          secret:
+            secretName: saas-identity-tls
+            defaultMode: 0440
+        - name: postgresql-ca
+          configMap:
+            name: vital-postgresql-ca
+            defaultMode: 0440
+        - name: connections
+          secret:
+            secretName: identity-connections
+            defaultMode: 0440
+        - name: grpc-ca
+          configMap:
+            name: vital-grpc-ca
+            defaultMode: 0440
+        - name: grpc-keys
+          secret:
+            secretName: saas-identity-grpc-keys
+            defaultMode: 0440
+        - name: global-db
+          secret:
+            secretName: saas-identity-global
+            defaultMode: 0440
+        - name: jwt-signing
+          secret:
+            secretName: saas-identity-jwt
+            defaultMode: 0440
+            items:
+              - key: private.pem
+                path: private.pem
+        - name: bootstrap
+          secret:
+            secretName: saas-identity-bootstrap
+            optional: true
+            defaultMode: 0440
+            items:
+              - key: password
+                path: password
+        - name: smtp-auth
+          secret:
+            secretName: saas-identity-smtp-auth
+            defaultMode: 0440
+            items:
+              - key: password
+                path: password
+        - name: smtp-ca
+          configMap:
+            name: vital-smtp-ca
+            defaultMode: 0440
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: saas-identity
+  namespace: saas-vital
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: saas-identity
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: https
+      port: 8443
+      targetPort: https
+    - name: grpc
+      port: 8082
+      targetPort: grpc
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: saas-identity
+  namespace: saas-vital
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: saas-identity
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-gateway
+      ports:
+        - protocol: TCP
+          port: 8080
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [saas-business-intelligence, saas-platform]
+      ports:
+        - protocol: TCP
+          port: 8443
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [saas-platform-worker, saas-clinical, saas-agenda, saas-billing, saas-prescription]
+      ports:
+        - protocol: TCP
+          port: 8082
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-platform
+      ports:
+        - protocol: TCP
+          port: 8092
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: saas-smtp
+      ports:
+        - protocol: TCP
+          port: 1025
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              vital.saas/system-postgresql: "true"
+          podSelector:
+            matchExpressions:
+              - key: cnpg.io/cluster
+                operator: Exists
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: saas-tenant-databases
+      ports:
+        - protocol: TCP
+          port: 5432
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
